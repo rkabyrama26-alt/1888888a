@@ -1,0 +1,206 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'rkabyrama26@gmail.com' ||
+        request.auth.token.email == 'qly128851@gmail.com'
+      );
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'username', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'username', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 120
+        && data.role is string && data.role in ['user', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedProject(data, userId) {
+      return data.keys().hasAll([
+          'serverProjectId',
+          'ownerUid',
+          'name',
+          'stack',
+          'packageName',
+          'versionName',
+          'versionCode',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'serverProjectId',
+          'ownerUid',
+          'name',
+          'stack',
+          'packageName',
+          'versionName',
+          'versionCode',
+          'otaVersion',
+          'identityVersion',
+          'statusBarMode',
+          'orientationMode',
+          'autoRotateOnVideo',
+          'notificationPromptEnabled',
+          'hideScrollbar',
+          'splashEnabled',
+          'splashMediaUrl',
+          'splashMediaType',
+          'splashDurationSec',
+          'mediaControlsEnabled',
+          'appIcon',
+          'permissions',
+          'files',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.serverProjectId is number && data.serverProjectId >= 1
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 && data.ownerUid == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.stack is string && data.stack in ['java', 'kotlin', 'flutter', 'web']
+        && data.packageName is string && data.packageName.size() >= 3 && data.packageName.size() <= 128
+        && data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 32
+        && data.versionCode is number && data.versionCode >= 1
+        && (!('otaVersion' in data) || (data.otaVersion is number && data.otaVersion >= 1))
+        && (!('identityVersion' in data) || (data.identityVersion is number && data.identityVersion >= 1))
+        && (!('statusBarMode' in data) || (data.statusBarMode is string && data.statusBarMode in ['default', 'transparent', 'hidden']))
+        && (!('orientationMode' in data) || (data.orientationMode is string && data.orientationMode in ['portrait', 'landscape', 'auto']))
+        && (!('autoRotateOnVideo' in data) || data.autoRotateOnVideo is bool)
+        && (!('notificationPromptEnabled' in data) || data.notificationPromptEnabled is bool)
+        && (!('hideScrollbar' in data) || data.hideScrollbar is bool)
+        && (!('splashEnabled' in data) || data.splashEnabled is bool)
+        && (!('splashMediaUrl' in data) || (data.splashMediaUrl is string && data.splashMediaUrl.size() <= 500000))
+        && (!('splashMediaType' in data) || (data.splashMediaType is string && data.splashMediaType in ['image', 'video']))
+        && (!('splashDurationSec' in data) || (data.splashDurationSec is number && data.splashDurationSec >= 1 && data.splashDurationSec <= 30))
+        && (!('mediaControlsEnabled' in data) || data.mediaControlsEnabled is bool)
+        && (!('appIcon' in data) || (data.appIcon is string && data.appIcon.size() <= 800000))
+        && (!('permissions' in data) || (
+          data.permissions is list
+          && data.permissions.size() <= 40
+          && (data.permissions.size() == 0 || (data.permissions[0] is string && data.permissions[0].size() <= 100))
+        ))
+        && (!('files' in data) || (
+          data.files is list
+          && data.files.size() <= 120
+          && (data.files.size() == 0 || (
+            data.files[0] is map
+            && data.files[0].keys().hasAll(['path', 'content'])
+            && data.files[0].keys().hasOnly(['path', 'content'])
+            && data.files[0].path is string && data.files[0].path.size() >= 1 && data.files[0].path.size() <= 260
+            && data.files[0].content is string && data.files[0].content.size() <= 500000
+          ))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().role == 'user'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && (isOwner(userId) || isAdmin())
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'updatedAt'])));
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /projects/{projectId} {
+        allow get: if isValidId(userId) && isValidId(projectId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.ownerUid == userId;
+        allow create: if isValidId(userId)
+          && isValidId(projectId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidSavedProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(projectId)
+          && isVerifiedUser()
+          && (isOwner(userId) || isAdmin())
+          && isValidSavedProject(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().serverProjectId == existing().serverProjectId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (isAdmin() || incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'stack',
+            'packageName',
+            'versionName',
+            'versionCode',
+            'otaVersion',
+            'identityVersion',
+            'statusBarMode',
+            'orientationMode',
+            'autoRotateOnVideo',
+            'notificationPromptEnabled',
+            'hideScrollbar',
+            'splashEnabled',
+            'splashMediaUrl',
+            'splashMediaType',
+            'splashDurationSec',
+            'mediaControlsEnabled',
+            'appIcon',
+            'permissions',
+            'files',
+            'updatedAt'
+          ]));
+        allow delete: if isValidId(userId) && isValidId(projectId) && isVerifiedUser() && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

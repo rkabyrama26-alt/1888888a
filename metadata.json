@@ -1,0 +1,6 @@
+{
+  "name": "App Builder IDE",
+  "description": "بيئة تطوير تطبيقات Android متكاملة بالكود للغات Java و Kotlin و Dart (Flutter) و HTML/CSS/JavaScript مع بناء APK و AAB حقيقي وتوقيع Keystore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private developer account metadata for synced projects.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "username", "role", "createdAt", "updatedAt"]
+    },
+    "SavedProject": {
+      "title": "SavedProject",
+      "description": "Full developer Android project snapshot synced across sessions and devices.",
+      "type": "object",
+      "properties": {
+        "serverProjectId": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "stack": { "type": "string", "enum": ["java", "kotlin", "flutter", "web"] },
+        "packageName": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+        "versionName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "versionCode": { "type": "number" },
+        "otaVersion": { "type": "number" },
+        "identityVersion": { "type": "number" },
+        "statusBarMode": { "type": "string", "enum": ["default", "transparent", "hidden"] },
+        "orientationMode": { "type": "string", "enum": ["portrait", "landscape", "auto"] },
+        "autoRotateOnVideo": { "type": "boolean" },
+        "notificationPromptEnabled": { "type": "boolean" },
+        "hideScrollbar": { "type": "boolean" },
+        "splashEnabled": { "type": "boolean" },
+        "splashMediaUrl": { "type": "string", "maxLength": 500000 },
+        "splashMediaType": { "type": "string", "enum": ["image", "video"] },
+        "splashDurationSec": { "type": "number" },
+        "mediaControlsEnabled": { "type": "boolean" },
+        "appIcon": { "type": "string", "maxLength": 800000 },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": { "type": "string", "minLength": 1, "maxLength": 260 },
+              "content": { "type": "string", "maxLength": 500000 }
+            },
+            "required": ["path", "content"]
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "serverProjectId",
+        "ownerUid",
+        "name",
+        "stack",
+        "packageName",
+        "versionName",
+        "versionCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private developer account document"
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/SavedProject" },
+      "description": "Per-user full Android project snapshots synced across sessions"
+    }
+  }
+}
